@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>BDF — Task Detail</title>
+    <link rel="icon" type="image/png" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="apple-touch-icon" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-brand">
+        <img th:src="@{/images/bdf-emblem.png}" width="48" height="48" class="header-emblem" alt="BDF emblem"/>
+        <div class="header-title-wrap">
+            <div class="header-title">Task Detail</div>
+            <div class="header-sub">Full Task View</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+    <div class="tab-content active task-detail-wrap">
+
+        <h3 class="task-detail-page-title">Task Information</h3>
+
+        <div class="task-detail-panels">
+
+            <section class="task-detail-section">
+                <h4 class="task-detail-section-title">Basic</h4>
+                <dl class="task-detail-dl">
+                    <div class="task-detail-row">
+                        <dt>Title</dt>
+                        <dd th:text="${task.title}"></dd>
+                    </div>
+                    <div class="task-detail-row task-detail-row-block">
+                        <dt>Description</dt>
+                        <dd class="task-detail-text" th:text="${task.description}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Command</dt>
+                        <dd th:text="${task.commandName}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Priority</dt>
+                        <dd>
+                            <span class="priority-pill"
+                                  th:classappend="'pri-' + ${#strings.toLowerCase(task.priority)}"
+                                  th:text="${task.priority}">
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Status</dt>
+                        <dd>
+                            <span class="status-badge"
+                                  th:classappend="' st-' + ${task.statusCode}"
+                                  th:text="${task.performanceStatus}">
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="task-detail-row task-detail-progress-wrap">
+                        <dt>Progress</dt>
+                        <dd>
+                            <span th:text="${task.progress} + '%'"></span>
+                            <span class="muted"> (expected timeline: <span th:text="${task.expectedProgress}"></span>%)</span>
+                            <div class="progress-track progress-track-wide task-detail-progress-bar">
+                                <div class="progress-bar-fill"
+                                     th:classappend="' st-' + ${task.statusCode}"
+                                     th:style="|width:${task.progress}%|">
+                                </div>
+                                <div class="progress-expected-marker"
+                                     th:style="|left:clamp(0%, ${task.expectedProgress}%, 100%)|"></div>
+                            </div>
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="task-detail-section">
+                <h4 class="task-detail-section-title">Ownership</h4>
+                <dl class="task-detail-dl">
+                    <div class="task-detail-row">
+                        <dt>Created By</dt>
+                        <dd th:text="${task.createdByName}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Assigned To</dt>
+                        <dd th:text="${task.assignedToName}"></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="task-detail-section">
+                <h4 class="task-detail-section-title">Dates</h4>
+                <dl class="task-detail-dl">
+                    <div class="task-detail-row">
+                        <dt>Creation Date</dt>
+                        <dd th:text="${task.creationDate}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Start Date</dt>
+                        <dd th:text="${task.startDate}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Review Date</dt>
+                        <dd th:text="${task.reviewDate}"></dd>
+                    </div>
+                    <div class="task-detail-row">
+                        <dt>Due Date</dt>
+                        <dd th:text="${task.dueDate}"></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="task-detail-section">
+                <h4 class="task-detail-section-title">Execution</h4>
+                <dl class="task-detail-dl">
+                    <div class="task-detail-row task-detail-row-block">
+                        <dt>Milestone</dt>
+                        <dd class="task-detail-text" th:text="${task.milestone}"></dd>
+                    </div>
+                    <div class="task-detail-row task-detail-row-block">
+                        <dt>Remarks</dt>
+                        <dd class="task-detail-text" th:text="${task.remarks}"></dd>
+                    </div>
+                </dl>
+            </section>
+
+        </div>
+
+        <div class="task-detail-actions">
+            <button type="button" class="btn btn-add" onclick="window.location.href='/'">Back</button>
+        </div>
+
+    </div>
+
+</div>
+
+<div class="footer">
+    © 2026 BDF. All Rights Reserved.
+</div>
+
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>BDF — Login</title>
+    <link rel="icon" type="image/png" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="apple-touch-icon" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+
+<body>
+
+<div class="header">
+    <div class="header-brand">
+        <img th:src="@{/images/bdf-emblem.png}" width="48" height="48" class="header-emblem" alt="BDF emblem"/>
+        <div class="header-title-wrap">
+            <div class="header-title">Strategic Task Dashboard</div>
+            <div class="header-sub">Login</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+    <div class="tab-content active" style="
+        max-width:400px;
+        margin:auto;
+        margin-top:80px;
+        text-align:center;
+    ">
+
+        <h3>Login</h3>
+
+        <div th:if="${param.error}" class="error">
+            Invalid username or password
+        </div>
+
+        <div th:if="${param.logout}" style="color:green;">
+            You have been logged out
+        </div>
+
+        <form th:action="@{/login}" method="post">
+
+            <input type="text" name="username" placeholder="Username" required/>
+            <input type="password" name="password" placeholder="Password" required/>
+
+            <button class="btn btn-add">Login</button>
+            <button type="button" class="btn btn-delete"
+                    onclick="window.location.href='/'">Cancel</button>
+
+        </form>
+
+        <br>
+        <a href="#">Forgot Password?</a>
+
+    </div>
+
+</div>
+
+<div class="footer">
+    © 2026 BDF. All Rights Reserved.
+</div>
+
+</body>
+</html>

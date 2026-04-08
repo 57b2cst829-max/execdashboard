@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>BDF — Admin Panel</title>
+    <link rel="icon" type="image/png" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="apple-touch-icon" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-brand">
+        <img th:src="@{/images/bdf-emblem.png}" width="48" height="48" class="header-emblem" alt="BDF emblem"/>
+        <div class="header-title-wrap">
+            <div class="header-title">Admin Panel</div>
+            <div class="header-sub">System Logs</div>
+        </div>
+    </div>
+
+    <div class="header-right">
+        Welcome, <b th:text="${username}">Admin</b>
+        <form th:action="@{/logout}" method="post" style="display:inline;">
+            <button class="logout-btn" type="submit">Logout</button>
+        </form>
+    </div>
+</div>
+
+<div class="container">
+
+    <div class="dashboard-actions-row">
+        <a class="btn btn-add" th:href="@{/}" style="display:inline-block;text-decoration:none;">Go to Dashboard</a>
+        <a class="btn btn-view" th:href="${exportUrl}" style="display:inline-block;text-decoration:none;">Export CSV</a>
+    </div>
+
+    <form class="log-filter-form" th:action="@{/admin}" method="get">
+        <div class="dashboard-actions-row" style="margin-top:12px;">
+            <div class="dashboard-search-wrap" style="flex:2 1 280px; max-width:none;">
+                <label for="log-search" class="visually-hidden">Search logs</label>
+                <input type="search" id="log-search" name="search" class="table-search-input"
+                       placeholder="Search action, task title, or user (rank / name)…"
+                       th:value="${filter.search}" autocomplete="off"/>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                <label style="font-size:13px;color:#566573;">From
+                    <input type="date" name="dateFrom" class="log-filter-date" th:value="${filter.dateFrom}"/>
+                </label>
+                <label style="font-size:13px;color:#566573;">To
+                    <input type="date" name="dateTo" class="log-filter-date" th:value="${filter.dateTo}"/>
+                </label>
+                <button type="submit" class="btn btn-view">Filter</button>
+                <a class="btn btn-edit" th:href="${resetUrl}">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="table-wrapper" style="margin-top:16px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Action</th>
+                    <th>Task</th>
+                    <th>Performed By</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr th:each="log : ${logs}">
+                    <td th:text="${log.timestamp != null ? log.timestamp.format(T(java.time.format.DateTimeFormatter).ofPattern('yyyy-MM-dd HH:mm:ss')) : ''}"></td>
+                    <td th:text="${log.action}"></td>
+                    <td th:text="${log.taskTitle}"></td>
+                    <td th:text="${log.performedByName}"></td>
+                    <td class="audit-cell" th:text="${log.details}"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<div class="footer">
+    © 2026 BDF. All Rights Reserved.
+</div>
+
+</body>
+</html>

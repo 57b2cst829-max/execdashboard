@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>BDF — Task Form</title>
+    <link rel="icon" type="image/png" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="apple-touch-icon" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+
+<body th:attr="data-ui-flash-error=${uiFlashError != null ? uiFlashError : ''}">
+
+<div class="header">
+    <div class="header-brand">
+        <img th:src="@{/images/bdf-emblem.png}" width="48" height="48" class="header-emblem" alt="BDF emblem"/>
+        <div class="header-title-wrap">
+            <div class="header-title">Task Management</div>
+            <div class="header-sub">Create / Edit Task</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+    <div class="tab-content active">
+
+        <h3>Task Form</h3>
+
+        <div id="bdf-form-err-json" style="display:none!important" th:if="${formErrorMessagesJson != null}" th:text="${formErrorMessagesJson}"></div>
+
+        <p th:if="${taskFormPermissions != null && taskFormPermissions.limitedEdit}" class="perm-hint">
+            You may update only <b>progress</b>, <b>remarks</b>, and <b>milestone</b> on this task. Other fields are read-only.
+        </p>
+
+        <form th:action="${editMode} ? @{/tasks/update/{id}(id=${taskId})} : @{/tasks/save}"
+              th:object="${task}"
+              method="post"
+              id="standaloneTaskForm">
+
+            <input type="hidden" name="formToken" th:value="${taskFormToken}"/>
+
+            <label for="title">Title</label>
+            <input type="text" id="title" th:field="*{title}" required
+                   th:readonly="${taskFormPermissions != null && taskFormPermissions.limitedEdit}"
+                   th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''"/>
+
+            <label for="description">Description</label>
+            <textarea id="description" th:field="*{description}" required
+                      th:readonly="${taskFormPermissions != null && taskFormPermissions.limitedEdit}"
+                      th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''"></textarea>
+
+            <label for="startDate">Start Date</label>
+            <input type="date" id="startDate" th:field="*{startDate}" required
+                   th:readonly="${taskFormPermissions != null && taskFormPermissions.limitedEdit}"
+                   th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''"/>
+
+            <label for="reviewDate">Review Date</label>
+            <input type="date" id="reviewDate" th:field="*{reviewDate}" required
+                   th:readonly="${taskFormPermissions != null && taskFormPermissions.limitedEdit}"
+                   th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''"/>
+
+            <label for="dueDate">Due Date</label>
+            <input type="date" id="dueDate" th:field="*{dueDate}" required
+                   th:readonly="${taskFormPermissions != null && taskFormPermissions.limitedEdit}"
+                   th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''"/>
+
+            <label for="milestone">Milestone</label>
+            <textarea id="milestone" th:field="*{milestone}"></textarea>
+
+            <label for="remarks">Remarks</label>
+            <textarea id="remarks" th:field="*{remarks}"></textarea>
+
+            <label for="progress">Progress (%)</label>
+            <input type="number" id="progress" th:field="*{progress}" min="0" max="100" required/>
+
+            <label for="priority">Priority</label>
+            <select id="priority" th:field="*{priority}" required
+                    th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''">
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+            </select>
+
+            <label for="assignedToId">Assigned To</label>
+            <select id="assignedToId" th:field="*{assignedToId}" required
+                    th:classappend="${taskFormPermissions != null && taskFormPermissions.limitedEdit} ? 'field-locked' : ''">
+                <option value="">Select assignee</option>
+                <option th:each="emp : ${employees}"
+                        th:value="${emp.id}"
+                        th:text="${emp.fullName}">
+                </option>
+            </select>
+
+            <br>
+
+            <button type="submit" class="btn btn-add" id="standaloneTaskSubmit">Save</button>
+            <button type="button" class="btn btn-delete"
+                    onclick="window.location.href='/'">Cancel</button>
+
+        </form>
+
+    </div>
+
+</div>
+
+<div id="messageModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageModalTitle">
+    <div class="modal-content message-modal-content">
+        <h3 id="messageModalTitle" class="message-modal-title">Notice</h3>
+        <div id="messageModalBody" class="message-modal-body"></div>
+        <div class="form-actions message-modal-actions">
+            <button type="button" class="btn btn-view" onclick="closeMessageModal()">OK</button>
+        </div>
+    </div>
+</div>
+
+<div class="footer">
+    © 2026 BDF. All Rights Reserved.
+</div>
+
+<script>
+function showMessageModal(title, lines) {
+    var m = document.getElementById('messageModal');
+    if (!m) return;
+    document.getElementById('messageModalTitle').textContent = title || 'Notice';
+    var body = document.getElementById('messageModalBody');
+    body.innerHTML = '';
+    (lines || []).forEach(function (line) {
+        var p = document.createElement('p');
+        p.className = 'message-modal-line';
+        p.textContent = line;
+        body.appendChild(p);
+    });
+    m.removeAttribute('hidden');
+}
+
+function closeMessageModal() {
+    var m = document.getElementById('messageModal');
+    if (m) {
+        m.setAttribute('hidden', '');
+    }
+}
+
+function mapFlashKey(key) {
+    if (!key) return '';
+    var map = {
+        notfound: 'The requested resource was not found.',
+        access: 'You do not have access to that resource.',
+        unexpected: 'An unexpected error occurred. Please try again.',
+        duplicate: 'This action was already processed or the form expired. Refresh the page if needed.',
+        reviewdate: 'Review date cannot be before the start date or after the due date.'
+    };
+    return map[key] || key;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    var flash = document.body.getAttribute('data-ui-flash-error');
+    if (flash) {
+        showMessageModal('Unable to complete action', [mapFlashKey(flash)]);
+    }
+    var errEl = document.getElementById('bdf-form-err-json');
+    if (errEl && errEl.textContent) {
+        try {
+            var arr = JSON.parse(errEl.textContent.trim());
+            if (arr && arr.length) {
+                showMessageModal('Please review', arr);
+            }
+        } catch (e) { /* ignore */ }
+    }
+    var f = document.getElementById('standaloneTaskForm');
+    if (f) {
+        f.addEventListener('submit', function () {
+            var b = document.getElementById('standaloneTaskSubmit');
+            if (b) {
+                b.disabled = true;
+                b.textContent = 'Saving…';
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

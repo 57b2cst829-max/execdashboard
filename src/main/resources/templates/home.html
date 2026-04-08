@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>BDF — Strategic Task Dashboard</title>
+    <link rel="icon" type="image/png" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="apple-touch-icon" th:href="@{/images/bdf-emblem.png}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+
+<body th:attr="data-open-task-modal=${openTaskModal},data-modal-mode=${modalMode},data-modal-task-id=${modalTaskId},data-modal-can-full=${modalCanFull},data-modal-can-limited=${modalCanLimited},data-ui-flash-error=${uiFlashError != null ? uiFlashError : ''}">
+
+<!-- HEADER -->
+<div class="header">
+    <div class="header-brand">
+        <img th:src="@{/images/bdf-emblem.png}" width="48" height="48" class="header-emblem" alt="BDF emblem"/>
+        <div class="header-title-wrap">
+            <div class="header-title">Strategic Task Dashboard</div>
+            <div class="header-sub">BDF Command System</div>
+        </div>
+    </div>
+
+    <div class="header-right">
+        <a th:if="${showLogsLink}" class="btn btn-view" th:href="@{/admin}" style="display:inline-block;text-decoration:none;margin-right:8px;">Go to Logs</a>
+        Welcome, <b th:text="${username}"></b>
+        <form th:action="@{/logout}" method="post" style="display:inline;">
+            <button class="logout-btn" type="submit">Logout</button>
+        </form>
+    </div>
+</div>
+
+<div class="container">
+
+    <div id="bdf-form-err-json" style="display:none!important" th:if="${formErrorMessagesJson != null}" th:text="${formErrorMessagesJson}"></div>
+
+    <!-- SUMMARY (clickable filters) -->
+    <div class="cards">
+        <div class="card summary-card card-active card-filter-all" data-filter="ALL" onclick="resetDashboardView()" role="button" tabindex="0">
+            <h2 th:text="${totalTasks}"></h2>
+            <p>Total Tasks</p>
+        </div>
+        <div class="card summary-card card-filter-on" data-filter="ON_TRACK" onclick="filterTasks('ON_TRACK')" role="button" tabindex="0">
+            <h2 th:text="${countOnTrack}"></h2>
+            <p>On Track</p>
+        </div>
+        <div class="card summary-card card-filter-risk" data-filter="AT_RISK" onclick="filterTasks('AT_RISK')" role="button" tabindex="0">
+            <h2 th:text="${countAtRisk}"></h2>
+            <p>At Risk</p>
+        </div>
+        <div class="card summary-card card-filter-delayed" data-filter="DELAYED" onclick="filterTasks('DELAYED')" role="button" tabindex="0">
+            <h2 th:text="${countOverdue}"></h2>
+            <p>Overdue</p>
+        </div>
+        <div class="card summary-card card-filter-done" data-filter="COMPLETED" onclick="filterTasks('COMPLETED')" role="button" tabindex="0">
+            <h2 th:text="${countCompleted}"></h2>
+            <p>Completed</p>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <div id="dashboard-tab" class="tab active" onclick="openTab('dashboard')">Dashboard</div>
+        <div id="analytics-tab" class="tab" onclick="openTab('analytics')">Analytics</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="tab-content active">
+
+        <div class="dashboard-actions-row">
+            <button type="button" class="btn btn-add" onclick="openCreateModal()">Add Task</button>
+            <div class="dashboard-search-wrap">
+                <label for="task-search-input" class="visually-hidden">Search by task title or assignee</label>
+                <input type="search" id="task-search-input" class="table-search-input"
+                       placeholder="Search by task or assignee"
+                       autocomplete="off"
+                       oninput="onTaskSearchInput()"/>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+        <table id="task-table">
+            <thead>
+            <tr>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="title" onclick="sortTableByColumn('title')" aria-label="Sort by title">
+                        Title<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="due" onclick="sortTableByColumn('due')" aria-label="Sort by due date">
+                        Due<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="status" onclick="sortTableByColumn('status')" aria-label="Sort by status">
+                        Status<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="assignee" onclick="sortTableByColumn('assignee')" aria-label="Sort by assignee">
+                        Assigned<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="priority" onclick="sortTableByColumn('priority')" aria-label="Sort by priority">
+                        Priority<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col">
+                    <button type="button" class="th-sort" data-sort-key="progress" onclick="sortTableByColumn('progress')" aria-label="Sort by progress">
+                        Progress<span class="sort-ind" aria-hidden="true"></span>
+                    </button>
+                </th>
+                <th scope="col" class="actions-col">Actions</th>
+            </tr>
+            </thead>
+
+            <tbody id="task-table-body">
+            <tr class="task-row" th:each="row : ${tasks}"
+                th:attr="data-task-id=${row.id},
+                         data-status=${row.statusCode},
+                         data-title=${row.title},
+                         data-assignee=${row.assignedToName != null ? row.assignedToName : ''},
+                         data-due=${row.dueDate != null ? #temporals.format(row.dueDate, 'yyyy-MM-dd') : ''},
+                         data-priority=${row.priority},
+                         data-progress=${row.progress}">
+                <td th:text="${row.title}"></td>
+                <td th:text="${row.dueDate}"></td>
+                <td>
+                    <span class="status-badge"
+                          th:classappend="' st-' + ${row.statusCode}"
+                          th:text="${row.performanceStatus}">
+                    </span>
+                </td>
+                <td th:text="${row.assignedToName}"></td>
+
+                <td>
+                    <span class="priority-pill"
+                          th:classappend="'pri-' + ${#strings.toLowerCase(row.priority)}"
+                          th:text="${row.priority}">
+                    </span>
+                </td>
+
+                <td>
+                    <div class="progress-track">
+                        <div class="progress-bar-fill"
+                             th:classappend="' st-' + ${row.statusCode}"
+                             th:style="|width:${row.progress}%|">
+                        </div>
+                        <div class="progress-expected-marker"
+                             th:style="|left:clamp(0%, ${row.expectedProgress}%, 100%)|"></div>
+                    </div>
+                    <span class="progress-pct" th:text="${row.progress} + '%'"></span>
+                </td>
+
+                <td>
+                    <a th:href="@{'/tasks/' + ${row.id}}">
+                        <button type="button" class="btn btn-view">View</button>
+                    </a>
+
+                    <button type="button" class="btn btn-edit"
+                            th:if="${row.canEditFull || row.canEditLimited}"
+                            th:data-id="${row.id}"
+                            th:data-title="${row.title}"
+                            th:data-desc="${row.description}"
+                            th:data-start="${row.startDate != null ? #temporals.format(row.startDate, 'yyyy-MM-dd') : ''}"
+                            th:data-review="${row.reviewDate != null ? #temporals.format(row.reviewDate, 'yyyy-MM-dd') : ''}"
+                            th:data-due="${row.dueDate != null ? #temporals.format(row.dueDate, 'yyyy-MM-dd') : ''}"
+                            th:data-progress="${row.progress}"
+                            th:data-priority="${row.priority}"
+                            th:data-assigned="${row.assignedToId}"
+                            th:data-milestone="${row.milestone}"
+                            th:data-remarks="${row.remarks}"
+                            th:data-can-full="${row.canEditFull}"
+                            th:data-can-limited="${row.canEditLimited}"
+                            onclick="openEditModalFromData(this)">
+                        Edit
+                    </button>
+
+                    <button type="button" class="btn btn-delete"
+                            th:if="${row.canDelete}"
+                            th:attr="onclick=|openDeleteModal('${row.id}')|">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+
+    </div>
+
+    <!-- ANALYTICS -->
+    <div id="analytics" class="tab-content analytics-tab">
+
+        <header class="analytics-hero">
+            <h3 class="analytics-title">Operational Analytics</h3>
+            <p class="analytics-sub">Command-level task performance and distribution — leadership reporting view.</p>
+        </header>
+
+        <section class="analytics-section">
+            <div class="analytics-metric-grid analytics-metric-solo">
+                <div class="analytics-metric-card analytics-metric-accent">
+                    <span class="analytics-metric-label">Average progress</span>
+                    <span class="analytics-metric-value" th:text="${#numbers.formatDecimal(avgProgress,1,2)} + '%'"></span>
+                    <span class="analytics-metric-hint">Across all visible tasks</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="analytics-section">
+            <h4 class="analytics-section-heading">Priority distribution</h4>
+            <div class="analytics-panel">
+                <div class="table-wrapper analytics-table-wrap">
+                    <table class="analytics-table">
+                        <thead>
+                        <tr><th scope="col">Priority</th><th scope="col">Count</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="entry : ${priorityStats}">
+                            <td th:text="${entry.key}"></td>
+                            <td><span class="analytics-count-pill" th:text="${entry.value}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="analytics-section analytics-two-col">
+            <div class="analytics-panel">
+                <h4 class="analytics-panel-title">Tasks per assignee</h4>
+                <div class="table-wrapper analytics-table-wrap">
+                    <table class="analytics-table">
+                        <thead>
+                        <tr><th scope="col">Assignee</th><th scope="col">Tasks</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="entry : ${assigneeStats}">
+                            <td th:text="${entry.key}"></td>
+                            <td><span class="analytics-count-pill" th:text="${entry.value}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="analytics-panel">
+                <h4 class="analytics-panel-title">Tasks by command</h4>
+                <div class="table-wrapper analytics-table-wrap">
+                    <table class="analytics-table">
+                        <thead>
+                        <tr><th scope="col">Command</th><th scope="col">Tasks</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="entry : ${commandStats}">
+                            <td th:text="${entry.key}"></td>
+                            <td><span class="analytics-count-pill" th:text="${entry.value}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+</div>
+
+<!-- MODAL -->
+<div id="taskModal" class="modal" hidden>
+    <div class="modal-content">
+
+        <h2 id="modalTitle">Task Form</h2>
+
+        <p id="modalPermHint" class="perm-hint" style="display:none;"></p>
+
+        <form id="taskForm" method="post"
+              th:action="${modalTaskId != null} ? @{/tasks/update/{id}(id=${modalTaskId})} : @{/tasks/save}"
+              th:object="${task}">
+
+            <input type="hidden" name="fromDashboard" value="true"/>
+            <input type="hidden" name="formToken" th:value="${taskFormToken}"/>
+
+            <label for="field-title">Title</label>
+            <input type="text" id="field-title" th:field="*{title}" required/>
+
+            <label for="field-description">Description</label>
+            <textarea id="field-description" th:field="*{description}" required></textarea>
+
+            <label for="field-startDate">Start Date</label>
+            <input type="date" id="field-startDate" th:field="*{startDate}" required/>
+
+            <label for="field-reviewDate">Review Date</label>
+            <input type="date" id="field-reviewDate" th:field="*{reviewDate}" required/>
+
+            <label for="field-dueDate">Due Date</label>
+            <input type="date" id="field-dueDate" th:field="*{dueDate}" required/>
+
+            <label for="field-milestone">Milestone</label>
+            <textarea id="field-milestone" th:field="*{milestone}"></textarea>
+
+            <label for="field-remarks">Remarks</label>
+            <textarea id="field-remarks" th:field="*{remarks}"></textarea>
+
+            <label for="field-progress">Progress (%)</label>
+            <input type="number" id="field-progress" th:field="*{progress}" min="0" max="100"/>
+
+            <label for="field-priority">Priority</label>
+            <select id="field-priority" th:field="*{priority}" required>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+            </select>
+
+            <label for="field-assignedToId">Assigned To</label>
+            <select id="field-assignedToId" th:field="*{assignedToId}" required>
+                <option value="">Select assignee</option>
+                <option th:each="emp : ${employees}"
+                        th:value="${emp.id}"
+                        th:text="${emp.fullName}">
+                </option>
+            </select>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-add" id="taskFormSubmitBtn">Save</button>
+                <button type="button" class="btn btn-delete" onclick="closeModal()">Cancel</button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div id="deleteModal" class="modal" hidden>
+    <div class="modal-content">
+        <h3>Confirm Delete</h3>
+        <p>Are you sure you want to delete this task? This action is logged.</p>
+
+        <form id="deleteForm" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" name="formToken" th:value="${taskFormToken}"/>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-delete" id="deleteFormSubmitBtn">Delete</button>
+                <button type="button" class="btn btn-view" onclick="closeDeleteModal()">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MESSAGE MODAL (errors / notices) -->
+<div id="messageModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageModalTitle">
+    <div class="modal-content message-modal-content">
+        <h3 id="messageModalTitle" class="message-modal-title">Notice</h3>
+        <div id="messageModalBody" class="message-modal-body"></div>
+        <div class="form-actions message-modal-actions">
+            <button type="button" class="btn btn-view" onclick="closeMessageModal()">OK</button>
+        </div>
+    </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+    © 2026 BDF. All Rights Reserved.
+</div>
+
+<script>
+function showMessageModal(title, lines) {
+    var m = document.getElementById('messageModal');
+    if (!m) return;
+    document.getElementById('messageModalTitle').textContent = title || 'Notice';
+    var body = document.getElementById('messageModalBody');
+    body.innerHTML = '';
+    (lines || []).forEach(function (line) {
+        var p = document.createElement('p');
+        p.className = 'message-modal-line';
+        p.textContent = line;
+        body.appendChild(p);
+    });
+    m.removeAttribute('hidden');
+}
+
+function closeMessageModal() {
+    var m = document.getElementById('messageModal');
+    if (m) {
+        m.setAttribute('hidden', '');
+    }
+}
+
+function mapFlashKey(key) {
+    if (!key) return '';
+    var map = {
+        notfound: 'The requested resource was not found.',
+        access: 'You do not have access to that resource.',
+        unexpected: 'An unexpected error occurred. Please try again.',
+        duplicate: 'This action was already processed or the form expired. Refresh the page if needed.',
+        reviewdate: 'Review date cannot be before the start date or after the due date.'
+    };
+    return map[key] || key;
+}
+
+var LOCK_IDS = ['field-title','field-description','field-startDate','field-reviewDate','field-dueDate','field-priority','field-assignedToId'];
+
+/** Summary tile filter: ALL | ON_TRACK | AT_RISK | DELAYED | COMPLETED */
+var activeStatusFilter = 'ALL';
+/** Client-side column sort; null keeps server-rendered order until user sorts */
+var sortColumn = null;
+var sortAsc = true;
+
+var STATUS_ORDER = { ON_TRACK: 1, AT_RISK: 2, DELAYED: 3, COMPLETED: 4 };
+var PRI_ORDER = { HIGH: 1, MEDIUM: 2, LOW: 3 };
+
+/** Server-rendered row order (task ids), used to restore default sort when Total Tasks is clicked */
+var initialTaskRowIds = [];
+
+function captureInitialRowOrder() {
+    initialTaskRowIds = Array.prototype.map.call(
+        document.querySelectorAll('#task-table-body .task-row'),
+        function (r) {
+            return r.getAttribute('data-task-id');
+        }
+    );
+}
+
+function restoreDefaultRowOrder() {
+    var tbody = document.getElementById('task-table-body');
+    if (!tbody || initialTaskRowIds.length === 0) {
+        return;
+    }
+    var map = {};
+    Array.prototype.forEach.call(tbody.querySelectorAll('.task-row'), function (r) {
+        map[r.getAttribute('data-task-id')] = r;
+    });
+    initialTaskRowIds.forEach(function (id) {
+        if (map[id]) {
+            tbody.appendChild(map[id]);
+        }
+    });
+}
+
+/**
+ * Total Tasks tile: reset status filter, clear search, clear client sort, restore server default row order.
+ */
+function resetDashboardView() {
+    activeStatusFilter = 'ALL';
+    sortColumn = null;
+    sortAsc = true;
+    var searchEl = document.getElementById('task-search-input');
+    if (searchEl) {
+        searchEl.value = '';
+    }
+    restoreDefaultRowOrder();
+    updateSortIndicators();
+    document.querySelectorAll('.summary-card').forEach(function (c) {
+        c.classList.toggle('card-active', c.getAttribute('data-filter') === 'ALL');
+    });
+    applyRowVisibility();
+}
+
+function normalizePriority(p) {
+    if (!p) return 'MEDIUM';
+    var u = String(p).trim().toUpperCase();
+    if (u.indexOf('H') === 0) return 'HIGH';
+    if (u.indexOf('L') === 0) return 'LOW';
+    return 'MEDIUM';
+}
+
+function getSearchQueryNormalized() {
+    var el = document.getElementById('task-search-input');
+    if (!el) return '';
+    return String(el.value || '').trim().toLowerCase();
+}
+
+function rowMatchesSearch(row) {
+    var q = getSearchQueryNormalized();
+    if (!q) return true;
+    var t = String(row.getAttribute('data-title') || '').toLowerCase();
+    var a = String(row.getAttribute('data-assignee') || '').toLowerCase();
+    return t.indexOf(q) !== -1 || a.indexOf(q) !== -1;
+}
+
+function rowMatchesStatusFilter(row) {
+    var st = row.getAttribute('data-status');
+    return activeStatusFilter === 'ALL' || st === activeStatusFilter;
+}
+
+function applyRowVisibility() {
+    document.querySelectorAll('#task-table-body .task-row').forEach(function (row) {
+        var show = rowMatchesStatusFilter(row) && rowMatchesSearch(row);
+        row.style.display = show ? '' : 'none';
+    });
+}
+
+function onTaskSearchInput() {
+    applyRowVisibility();
+}
+
+function sortValue(row, key) {
+    switch (key) {
+        case 'title':
+            return String(row.getAttribute('data-title') || '');
+        case 'due':
+            return row.getAttribute('data-due') || '';
+        case 'status':
+            return STATUS_ORDER[row.getAttribute('data-status')] || 99;
+        case 'assignee':
+            return String(row.getAttribute('data-assignee') || '');
+        case 'priority':
+            return PRI_ORDER[row.getAttribute('data-priority')] || 99;
+        case 'progress':
+            return parseInt(row.getAttribute('data-progress'), 10) || 0;
+        default:
+            return '';
+    }
+}
+
+function compareRows(a, b, key, asc) {
+    var va = sortValue(a, key);
+    var vb = sortValue(b, key);
+    var mult = asc ? 1 : -1;
+    if (key === 'title' || key === 'assignee') {
+        var ca = String(va).toLowerCase();
+        var cb = String(vb).toLowerCase();
+        if (ca < cb) return -mult;
+        if (ca > cb) return mult;
+        return 0;
+    }
+    if (key === 'due') {
+        var emptyA = !va;
+        var emptyB = !vb;
+        if (emptyA && emptyB) return 0;
+        if (emptyA) return mult;
+        if (emptyB) return -mult;
+        if (va < vb) return -mult;
+        if (va > vb) return mult;
+        return 0;
+    }
+    va = Number(va);
+    vb = Number(vb);
+    if (va < vb) return -mult;
+    if (va > vb) return mult;
+    return 0;
+}
+
+function updateSortIndicators() {
+    document.querySelectorAll('.th-sort').forEach(function (btn) {
+        var k = btn.getAttribute('data-sort-key');
+        var ind = btn.querySelector('.sort-ind');
+        btn.classList.remove('sort-active-asc', 'sort-active-desc');
+        if (sortColumn && k === sortColumn && ind) {
+            btn.classList.add(sortAsc ? 'sort-active-asc' : 'sort-active-desc');
+            ind.textContent = sortAsc ? ' \u25B2' : ' \u25BC';
+        } else if (ind) {
+            ind.textContent = '';
+        }
+    });
+}
+
+function sortTableByColumn(key) {
+    if (sortColumn === key) {
+        sortAsc = !sortAsc;
+    } else {
+        sortColumn = key;
+        sortAsc = true;
+    }
+    var tbody = document.getElementById('task-table-body');
+    if (!tbody) return;
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('.task-row'));
+    rows.sort(function (a, b) {
+        return compareRows(a, b, key, sortAsc);
+    });
+    rows.forEach(function (r) {
+        tbody.appendChild(r);
+    });
+    updateSortIndicators();
+    applyRowVisibility();
+}
+
+function filterTasks(code) {
+    activeStatusFilter = code;
+    document.querySelectorAll('.summary-card').forEach(function (c) {
+        c.classList.toggle('card-active', c.getAttribute('data-filter') === code);
+    });
+    applyRowVisibility();
+}
+
+function openTab(tabName) {
+    document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+
+    document.getElementById(tabName).classList.add("active");
+    document.getElementById(tabName + "-tab").classList.add("active");
+}
+
+function applyModalMode(full, limited) {
+    var hint = document.getElementById("modalPermHint");
+    if (limited && !full) {
+        hint.style.display = "block";
+        hint.innerHTML = "You may update only <b>progress</b>, <b>remarks</b>, and <b>milestone</b>. Other fields are read-only.";
+    } else {
+        hint.style.display = "none";
+        hint.innerHTML = "";
+    }
+    LOCK_IDS.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (full) {
+            el.classList.remove("field-locked");
+            el.removeAttribute("readonly");
+            el.removeAttribute("disabled");
+            el.setAttribute("tabindex", "0");
+        } else if (limited) {
+            el.classList.add("field-locked");
+            if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+                el.readOnly = true;
+            }
+            if (el.tagName === "SELECT") {
+                el.setAttribute("tabindex", "-1");
+            }
+        }
+    });
+    ["field-progress","field-remarks","field-milestone"].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("field-locked");
+        el.removeAttribute("readonly");
+        el.removeAttribute("disabled");
+    });
+}
+
+function openCreateModal() {
+    document.getElementById("modalTitle").innerText = "Add Task";
+    var form = document.getElementById("taskForm");
+    form.action = "/tasks/save";
+    form.reset();
+    document.getElementById("field-progress").value = "0";
+    document.getElementById("field-priority").value = "MEDIUM";
+    var assign = document.getElementById("field-assignedToId");
+    if (assign) {
+        assign.selectedIndex = 0;
+    }
+    applyModalMode(true, false);
+    document.getElementById("taskModal").removeAttribute("hidden");
+}
+
+function openEditModalFromData(btn) {
+
+    document.getElementById("modalTitle").innerText = "Edit Task";
+
+    var id = btn.getAttribute("data-id");
+    var full = btn.getAttribute("data-can-full") === "true";
+    var limited = btn.getAttribute("data-can-limited") === "true";
+
+    document.getElementById("taskForm").action = "/tasks/update/" + id;
+
+    document.getElementById("field-title").value = btn.getAttribute("data-title") || "";
+    document.getElementById("field-description").value = btn.getAttribute("data-desc") || "";
+    document.getElementById("field-startDate").value = btn.getAttribute("data-start") || "";
+    document.getElementById("field-reviewDate").value = btn.getAttribute("data-review") || "";
+    document.getElementById("field-dueDate").value = btn.getAttribute("data-due") || "";
+    document.getElementById("field-progress").value = btn.getAttribute("data-progress") || "0";
+    document.getElementById("field-priority").value = normalizePriority(btn.getAttribute("data-priority"));
+
+    var assignedValue = btn.getAttribute("data-assigned");
+    var assignedDropdown = document.getElementById("field-assignedToId");
+    if (assignedValue) {
+        assignedDropdown.value = assignedValue.toString();
+    }
+
+    document.getElementById("field-milestone").value = btn.getAttribute("data-milestone") || "";
+    document.getElementById("field-remarks").value = btn.getAttribute("data-remarks") || "";
+
+    applyModalMode(full, limited && !full);
+
+    document.getElementById("taskModal").removeAttribute("hidden");
+}
+
+function openDeleteModal(id) {
+    document.getElementById("deleteForm").action = "/tasks/delete/" + id;
+    document.getElementById("deleteModal").removeAttribute("hidden");
+}
+
+function closeModal() {
+    document.getElementById("taskModal").setAttribute("hidden", "");
+}
+
+function closeDeleteModal() {
+    document.getElementById("deleteModal").setAttribute("hidden", "");
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    captureInitialRowOrder();
+    activeStatusFilter = 'ALL';
+    document.querySelectorAll('.summary-card').forEach(function (c) {
+        c.classList.toggle('card-active', c.getAttribute('data-filter') === 'ALL');
+    });
+    applyRowVisibility();
+
+    var flash = document.body.getAttribute('data-ui-flash-error');
+    if (flash) {
+        showMessageModal('Unable to complete action', [mapFlashKey(flash)]);
+    }
+
+    var errEl = document.getElementById('bdf-form-err-json');
+    if (errEl && errEl.textContent) {
+        try {
+            var arr = JSON.parse(errEl.textContent.trim());
+            if (arr && arr.length) {
+                showMessageModal('Please review', arr);
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    var taskForm = document.getElementById('taskForm');
+    if (taskForm) {
+        taskForm.addEventListener('submit', function () {
+            var btn = document.getElementById('taskFormSubmitBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Saving…';
+            }
+        });
+    }
+    var delForm = document.getElementById('deleteForm');
+    if (delForm) {
+        delForm.addEventListener('submit', function () {
+            var b = document.getElementById('deleteFormSubmitBtn');
+            if (b) {
+                b.disabled = true;
+                b.textContent = 'Deleting…';
+            }
+        });
+    }
+
+    /* Re-open modal after server-side validation error (dashboard submit) */
+    var openModal = document.body.getAttribute('data-open-task-modal');
+    if (openModal === 'true') {
+        var mode = document.body.getAttribute('data-modal-mode');
+        var tid = document.body.getAttribute('data-modal-task-id');
+        var canFull = document.body.getAttribute('data-modal-can-full') === 'true';
+        var canLimited = document.body.getAttribute('data-modal-can-limited') === 'true';
+        if (mode === 'edit' && tid) {
+            document.getElementById('taskForm').action = '/tasks/update/' + tid;
+            document.getElementById('modalTitle').innerText = 'Edit Task';
+        } else {
+            document.getElementById('taskForm').action = '/tasks/save';
+            document.getElementById('modalTitle').innerText = 'Add Task';
+        }
+        applyModalMode(canFull, canLimited && !canFull);
+        document.getElementById('taskModal').removeAttribute('hidden');
+    }
+});
+</script>
+
+</body>
+</html>
